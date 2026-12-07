@@ -101,6 +101,35 @@ export class StringSynth {
     this.sampleBanks = new Map();  // sf -> { buffers: Map<midi, AudioBuffer>, loading: Promise }
     this.voices = new Map();       // key -> { stop(t) }  (re-plucking a string chokes its old note)
     this.onStatus = () => {};
+    this.gainDb = 0;   // preamp, -12 .. +30 dB
+    this.volume = 0.8; // clean output level, 0 .. 1
+  }
+
+  // ---- preamp / volume ---------------------------------------------------
+  // The preamp feeds a tanh stage whose input is scaled by 1/4, so the small-signal
+  // gain equals the knob setting and saturation begins once (signal × gain) ≈ 1.
+  setGainDb(db) {
+    this.gainDb = Math.max(-12, Math.min(30, db));
+    if (!this.ctx) return;
+    const lin = Math.pow(10, this.gainDb / 20) * 0.25;
+    this.preamp.gain.setTargetAtTime(lin, this.ctx.currentTime, 0.02);
+  }
+  setVolume(v) {
+    this.volume = Math.max(0, Math.min(1, v));
+    if (!this.ctx) return;
+    // perceptual curve, so the slider feels even
+    this.master.gain.setTargetAtTime(Math.pow(this.volume, 2) * 1.1, this.ctx.currentTime, 0.02);
+  }
+  /** How hard the saturation stage is being driven right now (1 ≈ starts to colour, >2 = tearing). */
+  driveLevel() {
+    if (!this.ctx) return 0;
+    this.meter.getFloatTimeDomainData(this._meterBuf);
+    let peak = 0;
+    for (let i = 0; i < this._meterBuf.length; i++) {
+      const v = Math.abs(this._meterBuf[i]);
+      if (v > peak) peak = v;
+    }
+    return peak * 4; // undo the 1/4 input scaling
   }
 
   async init() {
@@ -109,11 +138,33 @@ export class StringSynth {
     this.ctx = new AC();
     const ctx = this.ctx;
 
+    // Output chain:
+    //   dry + reverb ─► mix ─► PREAMP (gain knob) ─► saturation ─► VOLUME ─► safety limiter ─► speakers
+    // Low gain stays clean (tanh is ~linear near 0). Pushing the preamp drives the
+    // signal into the tanh curve: first warmth, then crunch, then it tears apart.
+    // The limiter at the very end only catches peaks above -1 dBFS so it can't
+    // damage speakers. It is NOT the old compressor that made quiet instruments quieter.
+    this.mix = ctx.createGain();
+    this.preamp = ctx.createGain();
+    this.sat = ctx.createWaveShaper();
+    this.sat.curve = this._satCurve();
+    this.sat.oversample = '4x';
     this.master = ctx.createGain();
-    this.master.gain.value = 0.85;
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -16;
-    comp.ratio.value = 4;
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -1;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.12;
+    this.mix.connect(this.preamp).connect(this.sat).connect(this.master).connect(limiter).connect(ctx.destination);
+
+    // meter tap: measures how hard the preamp is pushing the saturation stage
+    this.meter = ctx.createAnalyser();
+    this.meter.fftSize = 1024;
+    this.preamp.connect(this.meter);
+    this._meterBuf = new Float32Array(this.meter.fftSize);
+    this.setGainDb(this.gainDb);
+    this.setVolume(this.volume);
 
     this.reverb = ctx.createConvolver();
     this.reverb.buffer = this._impulse(2.6, 2.2);
@@ -121,10 +172,9 @@ export class StringSynth {
     wet.gain.value = 0.3;
 
     this.dry = ctx.createGain();
-    this.dry.connect(comp);
+    this.dry.connect(this.mix);
     this.dry.connect(this.reverb);
-    this.reverb.connect(wet).connect(comp);
-    comp.connect(this.master).connect(ctx.destination);
+    this.reverb.connect(wet).connect(this.mix);
 
     // shared distortion chain for the synth electric guitar
     this.drive = ctx.createWaveShaper();
@@ -205,7 +255,7 @@ export class StringSynth {
     let bank = this.sampleBanks.get(inst.sf);
     if (bank && bank.done) { this.onStatus(null); return Promise.resolve(); }
     if (bank) { bank.report(); return bank.loading; }
-    bank = { buffers: new Map(), done: false, failed: 0, report: () => {} };
+    bank = { buffers: new Map(), gains: new Map(), done: false, failed: 0, report: () => {} };
     this.sampleBanks.set(inst.sf, bank);
 
     // notes the strings can reach for this instrument, loaded from the middle outwards
@@ -230,6 +280,7 @@ export class StringSynth {
         if (!r.ok) throw new Error(r.status);
         const buf = await this.ctx.decodeAudioData(await r.arrayBuffer());
         bank.buffers.set(m, buf);
+        bank.gains.set(m, this._normGain(buf));
         loaded++;
       } catch {
         bank.failed++;
@@ -265,7 +316,9 @@ export class StringSynth {
     node.buffer = bank.buffers.get(src);
     node.playbackRate.value = Math.pow(2, (note - src) / 12);
     const g = ctx.createGain();
-    const peak = 0.25 + 0.75 * vel;
+    // some recordings (sitar, koto, music box…) are mastered far quieter than
+    // others, so each note is level-matched to a common peak before velocity
+    const peak = (0.25 + 0.75 * vel) * (bank.gains.get(src) || 1);
     g.gain.setValueAtTime(peak, t);
     // natural decay for the first seconds, then a gentle release so sustained
     // instruments (organ-like distortion guitar, e-piano) don't pile up forever
@@ -405,6 +458,26 @@ export class StringSynth {
       for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
     }
     return buf;
+  }
+
+  /** Gain that brings a sample's peak to a common target (clamped so noise isn't boosted absurdly). */
+  _normGain(buf) {
+    let peak = 0;
+    for (let c = 0; c < buf.numberOfChannels; c++) {
+      const d = buf.getChannelData(c);
+      for (let i = 0; i < d.length; i += 4) { const v = Math.abs(d[i]); if (v > peak) peak = v; }
+    }
+    return peak > 0 ? Math.max(0.4, Math.min(8, 0.7 / peak)) : 1;
+  }
+
+  _satCurve() {
+    // input domain -1..1 represents (signal × gain) of -4..4; tanh softly rounds peaks
+    const n = 4096, curve = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const u = (i / (n - 1)) * 2 - 1;
+      curve[i] = Math.tanh(u * 4) * 0.95;
+    }
+    return curve;
   }
 
   _driveCurve(k) {

@@ -1,5 +1,5 @@
-import { StringSynth, lengthToMidi, midiToName, midiToFreq, INSTRUMENTS } from './audio.js?v=5';
-import { createTracker } from './tracker.js?v=5';
+import { StringSynth, lengthToMidi, midiToName, midiToFreq, INSTRUMENTS } from './audio.js?v=6';
+import { createTracker } from './tracker.js?v=6';
 
 // ---------------------------------------------------------------------------
 // Setup
@@ -541,6 +541,7 @@ function frame(now) {
 
   updateParticles();
   drawParticles();
+  updateDriveLed(dt);
   if (settings.showSkeleton) drawHands();
 
   if (statusEl && Math.random() < 0.1) {
@@ -622,6 +623,42 @@ synth.onStatus = (msg) => { audioStatus = msg; if (msg && statusEl) statusEl.tex
     await synth.setInstrument(e.target.value);
     e.target.blur(); // keep keyboard shortcuts working
   });
+}
+
+// Preamp gain + clean volume (remembered between visits)
+{
+  const gainRng = $('gainRng'), gainOut = $('gainOut'), volRng = $('volRng');
+  const fmt = (db) => (db > 0 ? '+' : '') + db + ' dB';
+  let g = 0, v = 80;
+  try {
+    const sg = localStorage.getItem('airstrings.gain'); if (sg !== null) g = +sg;
+    const sv = localStorage.getItem('airstrings.volume'); if (sv !== null) v = +sv;
+  } catch {}
+  gainRng.value = g; gainOut.textContent = fmt(g); volRng.value = v;
+  synth.setGainDb(g); synth.setVolume(v / 100);
+  gainRng.addEventListener('input', () => {
+    const db = +gainRng.value;
+    gainOut.textContent = fmt(db);
+    synth.setGainDb(db);
+    try { localStorage.setItem('airstrings.gain', db); } catch {}
+  });
+  volRng.addEventListener('input', () => {
+    synth.setVolume(+volRng.value / 100);
+    try { localStorage.setItem('airstrings.volume', volRng.value); } catch {}
+  });
+  // double-click a knob to reset it
+  gainRng.addEventListener('dblclick', () => { gainRng.value = 0; gainRng.dispatchEvent(new Event('input')); });
+  volRng.addEventListener('dblclick', () => { volRng.value = 80; volRng.dispatchEvent(new Event('input')); });
+}
+
+// drive light: peak-hold so short crunchy plucks are still visible
+const driveLed = $('driveLed');
+let driveHold = 0;
+function updateDriveLed(dt) {
+  const d = synth.driveLevel();
+  driveHold = Math.max(d, driveHold - dt * 1.5);
+  const cls = driveHold > 2.2 ? 'led tear' : driveHold > 1.2 ? 'led crunch' : driveHold > 0.7 ? 'led warm' : 'led';
+  if (driveLed.className !== cls) driveLed.className = cls;
 }
 
 window.addEventListener('keydown', (e) => {
