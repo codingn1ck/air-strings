@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Air Strings — draw strings in the air, pluck them with your fingers</title>
   <meta name="description" content="Browser hand-tracking instrument: pinch to stretch glowing strings in mid-air, flick a fingertip across them to play." />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=6" />
 </head>
 <body>
   <video id="cam" playsinline muted></video>
@@ -22,6 +22,14 @@
       <option value="hirajoshi">Hirajoshi</option>
       <option value="chromatic">Chromatic</option>
     </select>
+    <span class="knob" title="Preamp gain: push it to drive the sound into warmth, crunch, then tearing">
+      Gain <input type="range" id="gainRng" min="-12" max="30" step="1" value="0" />
+      <output id="gainOut">0 dB</output>
+      <span id="driveLed" class="led" title="Drive: grey = clean, green = warm, amber = crunch, red = tearing"></span>
+    </span>
+    <span class="knob" title="Clean output volume">
+      Vol <input type="range" id="volRng" min="0" max="100" step="1" value="80" />
+    </span>
     <label><input type="checkbox" id="skelChk" checked /> Hands</label>
     <label><input type="checkbox" id="camChk" checked /> Camera</label>
     <span id="status">loading…</span>
@@ -48,6 +56,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=5"></script>
+  <script type="module" src="src/main.js?v=6"></script>
 </body>
 </html>

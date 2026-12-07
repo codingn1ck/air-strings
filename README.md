@@ -30,6 +30,14 @@ Pick one from the **instrument menu** in the toolbar. Your choice is remembered.
 
 Sampled instruments are real recordings. Each one downloads (about 1 MB) the first time you pick it, and the status text shows progress. Until it's ready, plucks fall back to the synth so there's never silence. Re-plucking a string cuts off its previous note, like a real string.
 
+## Gain & volume
+
+- **Gain** (−12 to +30 dB) is a preamp. Low settings stay clean. Push it and the sound runs into a saturation stage: first warmth, then crunch, then it tears apart. The light next to it shows how hard you're driving: grey = clean, green = warm, amber = crunch, red = tearing.
+- **Vol** is a clean output level. Use it to make things louder or quieter without changing the tone.
+- A safety limiter on the very last stage stops anything going over −1 dBFS, so heavy gain can't blow your speakers.
+- Every sampled note is level-matched when it loads, so quiet recordings (sitar, koto, music box) sit at the same loudness as the piano.
+- Both knobs are remembered. Double-click a knob to reset it.
+
 **Shorter strings play higher notes.** Notes snap to the selected scale (pentatonic by default, so everything sounds good together).
 
 Keyboard: `Z` undo · `C` clear · `M` toggle mirror · `Space` strum every string

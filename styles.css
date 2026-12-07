@@ -42,3 +42,12 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000; colo
   border: none; font: 600 15px inherit; font-family: inherit; cursor: pointer; background: #e8fbff; color: #000; }
 .card button.ghost { background: transparent; color: #ccc; border: 1px solid rgba(255,255,255,0.2); font-weight: 400; }
 .card .small { font-size: 12px; opacity: 0.5; margin: 14px 0 0; }
+
+.knob { display: flex; align-items: center; gap: 6px; }
+.knob input[type=range] { width: 92px; accent-color: #9ff; cursor: pointer; }
+.knob output { min-width: 44px; font-variant-numeric: tabular-nums; opacity: 0.85; }
+.led { width: 10px; height: 10px; border-radius: 50%; background: #444; box-shadow: 0 0 0 1px rgba(255,255,255,0.15);
+  transition: background 60ms linear, box-shadow 60ms linear; }
+.led.warm { background: #3ddc84; box-shadow: 0 0 8px #3ddc84; }
+.led.crunch { background: #ffb020; box-shadow: 0 0 10px #ffb020; }
+.led.tear { background: #ff3b3b; box-shadow: 0 0 12px #ff3b3b; }
