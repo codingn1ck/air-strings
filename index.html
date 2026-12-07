@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Air Strings — draw strings in the air, pluck them with your fingers</title>
+  <meta name="description" content="Browser hand-tracking instrument: pinch to stretch glowing strings in mid-air, flick a fingertip across them to play." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <video id="cam" playsinline muted></video>
+  <canvas id="stage"></canvas>
+
+  <div id="toolbar" class="hidden">
+    <button id="undoBtn" title="Undo (Z)">Undo</button>
+    <button id="clearBtn" title="Clear (C)">Clear</button>
+    <select id="scaleSel" title="Scale">
+      <option value="pentatonic">Pentatonic</option>
+      <option value="major">Major</option>
+      <option value="minor">Minor</option>
+      <option value="hirajoshi">Hirajoshi</option>
+      <option value="chromatic">Chromatic</option>
+    </select>
+    <label><input type="checkbox" id="skelChk" checked /> Hands</label>
+    <label><input type="checkbox" id="camChk" checked /> Camera</label>
+    <span id="status">loading…</span>
+  </div>
+
+  <div id="hint" class="hidden">
+    Pinch with <b>both hands</b> and pull apart to stretch a string · release to pin it ·
+    swipe your <b>index finger</b> across a string to pluck · or use the mouse
+  </div>
+
+  <div id="intro">
+    <div class="card">
+      <h1>Air Strings</h1>
+      <p>Stretch glowing strings between your fingertips, then pluck them. Shorter strings play higher notes.</p>
+      <ol>
+        <li><b>Pinch</b> thumb + index on both hands, pull apart, release → a string is pinned.</li>
+        <li>One-hand pinch-and-drag works too.</li>
+        <li><b>Swipe</b> your index fingertip through a string to play it.</li>
+      </ol>
+      <button id="startBtn">Start camera</button>
+      <button id="mouseBtn" class="ghost">No camera — use mouse</button>
+      <p class="small">Everything runs locally in your browser. No video leaves your device.</p>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
