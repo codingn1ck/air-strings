@@ -1,5 +1,5 @@
-import { StringSynth, lengthToMidi, midiToName, midiToFreq, INSTRUMENTS } from './audio.js?v=6';
-import { createTracker } from './tracker.js?v=6';
+import { StringSynth, lengthToMidi, midiToName, midiToFreq, INSTRUMENTS } from './audio.js?v=7';
+import { createTracker } from './tracker.js?v=7';
 
 // ---------------------------------------------------------------------------
 // Setup

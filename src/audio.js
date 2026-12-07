@@ -467,7 +467,7 @@ export class StringSynth {
       const d = buf.getChannelData(c);
       for (let i = 0; i < d.length; i += 4) { const v = Math.abs(d[i]); if (v > peak) peak = v; }
     }
-    return peak > 0 ? Math.max(0.4, Math.min(8, 0.7 / peak)) : 1;
+    return peak > 0 ? Math.max(0.4, Math.min(12, 0.7 / peak)) : 1;
   }
 
   _satCurve() {
