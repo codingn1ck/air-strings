@@ -1,4 +1,4 @@
-import { StringSynth, lengthToMidi, midiToName } from './audio.js';
+import { StringSynth, lengthToMidi, midiToName, midiToFreq } from './audio.js';
 import { createTracker } from './tracker.js';
 
 // ---------------------------------------------------------------------------
@@ -272,12 +272,58 @@ function drawString(a, b, opts) {
     ctx.stroke();
   }
 
-  if (label) {
-    ctx.font = '11px ui-monospace, Menlo, monospace';
-    ctx.fillStyle = `hsla(${hue}, 100%, 85%, ${0.45 + glow * 0.55})`;
-    ctx.fillText(label, b.x + nx * 14 + 4, b.y + ny * 14);
+  if (label) drawNoteLabel(a, b, nx, ny, label, hue, glow, draft, opts.sub);
+  ctx.restore();
+}
+
+/** Note name in a pill at the string's midpoint, on the side away from the ticks. */
+function drawNoteLabel(a, b, nx, ny, label, hue, glow, draft, sub) {
+  const size = draft ? 22 : 15 + glow * 5; // grows briefly when plucked
+  const off = draft ? 40 : 28;
+  // keep the label above the string where possible
+  const sgn = ny > 0 ? -1 : 1;
+  const cx = (a.x + b.x) / 2 + nx * off * sgn;
+  const cy = (a.y + b.y) / 2 + ny * off * sgn;
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  ctx.shadowBlur = 0;
+  ctx.font = `600 ${size}px ui-sans-serif, system-ui, -apple-system, sans-serif`;
+  const tw = ctx.measureText(label).width;
+  let subW = 0;
+  if (sub) {
+    ctx.font = `400 ${Math.round(size * 0.55)}px ui-monospace, Menlo, monospace`;
+    subW = ctx.measureText(sub).width + 8;
+  }
+  const padX = size * 0.5, h = size * 1.45, w = tw + subW + padX * 2;
+
+  ctx.fillStyle = `rgba(8, 10, 16, ${draft ? 0.75 : 0.55 + glow * 0.2})`;
+  ctx.strokeStyle = `hsla(${hue}, 100%, 70%, ${draft ? 0.9 : 0.35 + glow * 0.65})`;
+  ctx.lineWidth = 1.2;
+  roundRect(cx - w / 2, cy - h / 2, w, h, h / 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textBaseline = 'middle';
+  ctx.font = `600 ${size}px ui-sans-serif, system-ui, -apple-system, sans-serif`;
+  ctx.fillStyle = `hsl(${hue}, 100%, ${82 + glow * 18}%)`;
+  ctx.fillText(label, cx - w / 2 + padX, cy + 1);
+  if (sub) {
+    ctx.font = `400 ${Math.round(size * 0.55)}px ui-monospace, Menlo, monospace`;
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.fillText(sub, cx - w / 2 + padX + tw + 8, cy + 1);
   }
   ctx.restore();
+}
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
 }
 function polyline(pts) {
   ctx.beginPath();
@@ -485,7 +531,7 @@ function frame(now) {
     const ok = dist(d.a, d.b) >= MIN_STRING_PX;
     const shimmer = 0.15 + 0.1 * Math.sin(now / 40);
     drawString(d.a, d.b, { hue: 190, energy: ok ? shimmer : 0, phase: now / 30, draft: ok,
-      label: ok ? midiToName(d.midi) : null, alpha: ok ? 1 : 0.4 });
+      label: ok ? midiToName(d.midi) : null, sub: ok ? `${Math.round(midiToFreq(d.midi))} Hz` : null, alpha: ok ? 1 : 0.4 });
     sparkle(d.a, 50, 2);
     sparkle(d.b, 50, 2);
     // glitter along the line
