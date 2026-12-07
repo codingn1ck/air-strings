@@ -1,4 +1,4 @@
-import { StringSynth, lengthToMidi, midiToName, midiToFreq } from './audio.js';
+import { StringSynth, lengthToMidi, midiToName, midiToFreq, INSTRUMENTS } from './audio.js';
 import { createTracker } from './tracker.js';
 
 // ---------------------------------------------------------------------------
@@ -121,7 +121,7 @@ function pluckString(s, t, velocity) {
   s.phase = 0;
   const a = px(s.a), b = px(s.b);
   const p = { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t) };
-  synth.pluck(s.midi, velocity, (p.x / W) * 2 - 1);
+  synth.pluck(s.midi, velocity, (p.x / W) * 2 - 1, s);
   burst(p, s.hue, 18 + Math.floor(velocity * 30), a, b);
 }
 
@@ -514,7 +514,7 @@ function frame(now) {
     const age = (now - s.born) / 250;
     const a = px(s.a), b = px(s.b);
     drawString(a, b, { hue: s.hue, energy: s.energy, pluckT: s.pluckT, phase: s.phase,
-      label: midiToName(s.midi), alpha: Math.min(1, age) });
+      label: midiToName(s.midi + synth.octaveShift), alpha: Math.min(1, age) });
     if (s.energy > 0.25 && Math.random() < s.energy * 0.6) {
       const t = Math.random();
       sparkle({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t) }, s.hue, 1);
@@ -531,7 +531,7 @@ function frame(now) {
     const ok = dist(d.a, d.b) >= MIN_STRING_PX;
     const shimmer = 0.15 + 0.1 * Math.sin(now / 40);
     drawString(d.a, d.b, { hue: 190, energy: ok ? shimmer : 0, phase: now / 30, draft: ok,
-      label: ok ? midiToName(d.midi) : null, sub: ok ? `${Math.round(midiToFreq(d.midi))} Hz` : null, alpha: ok ? 1 : 0.4 });
+      label: ok ? midiToName(d.midi + synth.octaveShift) : null, sub: ok ? `${Math.round(midiToFreq(d.midi + synth.octaveShift))} Hz` : null, alpha: ok ? 1 : 0.4 });
     sparkle(d.a, 50, 2);
     sparkle(d.b, 50, 2);
     // glitter along the line
@@ -544,7 +544,7 @@ function frame(now) {
   if (settings.showSkeleton) drawHands();
 
   if (statusEl && Math.random() < 0.1) {
-    statusEl.textContent = `${Math.round(fps)} fps · ${strings.length} strings` + (tracker ? '' : ' · mouse mode');
+    statusEl.textContent = audioStatus || (`${Math.round(fps)} fps · ${strings.length} strings` + (tracker ? '' : ' · mouse mode'));
   }
   requestAnimationFrame(frame);
 }
@@ -596,6 +596,34 @@ $('scaleSel').addEventListener('change', (e) => { settings.scale = e.target.valu
 $('skelChk').addEventListener('change', (e) => { settings.showSkeleton = e.target.checked; });
 $('camChk').addEventListener('change', (e) => { settings.showCamera = e.target.checked; });
 
+// Instrument picker: grouped <optgroup>s built from the catalogue
+let audioStatus = null;
+synth.onStatus = (msg) => { audioStatus = msg; if (msg && statusEl) statusEl.textContent = msg; };
+{
+  const sel = $('instSel');
+  const groups = new Map();
+  for (const inst of INSTRUMENTS) {
+    if (!groups.has(inst.group)) {
+      const og = document.createElement('optgroup');
+      og.label = inst.group;
+      sel.appendChild(og);
+      groups.set(inst.group, og);
+    }
+    const o = document.createElement('option');
+    o.value = inst.id;
+    o.textContent = inst.name;
+    groups.get(inst.group).appendChild(o);
+  }
+  let saved = null;
+  try { saved = localStorage.getItem('airstrings.instrument'); } catch {}
+  if (saved && INSTRUMENTS.some((i) => i.id === saved)) { sel.value = saved; synth.setInstrument(saved); }
+  sel.addEventListener('change', async (e) => {
+    try { localStorage.setItem('airstrings.instrument', e.target.value); } catch {}
+    await synth.setInstrument(e.target.value);
+    e.target.blur(); // keep keyboard shortcuts working
+  });
+}
+
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'SELECT') return;
   if (e.key === 'z' || e.key === 'Z') strings.pop();
@@ -605,6 +633,6 @@ window.addEventListener('keydown', (e) => {
 });
 
 // expose for debugging / tests
-window.__airStrings = { strings, addString, pluckString, settings, processHands };
+window.__airStrings = { strings, addString, pluckString, settings, processHands, synth };
 
 requestAnimationFrame(frame);
