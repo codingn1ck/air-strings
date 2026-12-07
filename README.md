@@ -11,7 +11,7 @@ Inspired by the MediaPipe + TouchDesigner hand-tracking demos. This version need
 | Gesture | What it does |
 |---|---|
 | **Pinch with both hands** (thumb + index), pull apart, release | Stretches a string between your hands and pins it in place |
-| **Pinch with one hand** and drag, release | Draws a string from where you started to where you let go |
+| Pinch with one hand | Nothing. Strings need both hands, so stray pinches never create one |
 | **Swipe your index fingertip** through a string | Plucks it: sound, vibration and sparks |
 | Mouse: drag | Draw a string (works without a camera) |
 | Mouse: move across a string | Pluck it |
@@ -25,7 +25,7 @@ Keyboard: `Z` undo · `C` clear · `M` toggle mirror · `Space` strum every stri
 Browsers only give camera access over HTTPS or `localhost`, so you need a local server. Opening the file directly won't work.
 
 ```bash
-git clone https://github.com/<you>/air-strings.git
+git clone https://github.com/codingn1ck/air-strings.git
 cd air-strings
 python3 -m http.server 8000
 # open http://localhost:8000
@@ -37,7 +37,7 @@ Or: `npx serve .`
 
 1. Push this repo to GitHub.
 2. **Settings → Pages → Build and deployment → Deploy from a branch**, pick `main` and `/ (root)`.
-3. Open `https://<you>.github.io/air-strings/`. Pages serves over HTTPS, so the camera works.
+3. Open `https://codingn1ck.github.io/air-strings/`. Pages serves over HTTPS, so the camera works.
 
 ## How it works
 
