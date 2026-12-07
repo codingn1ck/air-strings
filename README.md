@@ -16,6 +16,20 @@ Inspired by the MediaPipe + TouchDesigner hand-tracking demos. This version need
 | Mouse: drag | Draw a string (works without a camera) |
 | Mouse: move across a string | Pluck it |
 
+## Instruments
+
+Pick one from the **instrument menu** in the toolbar. Your choice is remembered.
+
+| Group | Instruments |
+|---|---|
+| **Synth** (instant, works offline) | Air Pluck, Soft Nylon, Overdrive Guitar, FM Electric Piano, Glass Bell, Analog Synth Bass |
+| **Piano** | Grand, Bright, Electric Grand, Electric Piano (Rhodes), Electric Piano (FM / DX), Harpsichord |
+| **Guitar** | Nylon & Steel acoustic, Jazz / Clean / Muted electric, Overdriven, Distortion, Banjo, Sitar |
+| **Bass** (plays an octave lower) | Upright, Finger, Pick, Fretless, Slap, Synth Bass |
+| **Plucked & Mallets** | Harp, Koto, Pizzicato Strings, Kalimba, Marimba, Vibraphone, Music Box, Celesta, Steel Drums |
+
+Sampled instruments are real recordings. Each one downloads (about 1 MB) the first time you pick it, and the status text shows progress. Until it's ready, plucks fall back to the synth so there's never silence. Re-plucking a string cuts off its previous note, like a real string.
+
 **Shorter strings play higher notes.** Notes snap to the selected scale (pentatonic by default, so everything sounds good together).
 
 Keyboard: `Z` undo · `C` clear · `M` toggle mirror · `Space` strum every string
@@ -44,7 +58,7 @@ Or: `npx serve .`
 - **Hand tracking**: MediaPipe `HandLandmarker` (loaded from jsDelivr) gives 21 landmarks per hand, for up to 2 hands, every video frame. GPU delegate, with CPU fallback.
 - **Pinch detection**: the thumb-to-index distance divided by palm size, with hysteresis (on < 0.32, off > 0.48) so it doesn't flicker.
 - **Plucking**: each frame, the fingertip's movement from the last frame is tested for intersection with every string. Faster swipes pluck louder.
-- **Sound**: a [Karplus–Strong](https://en.wikipedia.org/wiki/Karplus%E2%80%93Strong_string_synthesis) plucked-string synth, rendered into cached audio buffers, panned by screen position and sent through a generated convolution reverb.
+- **Sound**: the synth voices use [Karplus–Strong](https://en.wikipedia.org/wiki/Karplus%E2%80%93Strong_string_synthesis) plucks (plus a waveshaper amp for the overdrive), FM synthesis (electric piano, bell) and a filtered saw bass. Sampled instruments load real recordings, one per note, re-pitching the nearest note if one is missing. Everything is panned by screen position and sent through a generated convolution reverb.
 - **Visuals**: the vibrating string is a triangle displacement peaked at the pluck point, oscillating at a rate tied to pitch and decaying over time. On top of that: additive glow passes, ruler ticks, and spark particles thrown out perpendicular to the string.
 
 ```
@@ -52,7 +66,7 @@ index.html        page + UI
 styles.css        styling
 src/main.js       render loop, gestures, strings, particles, UI
 src/tracker.js    MediaPipe HandLandmarker wrapper (lazy-loaded)
-src/audio.js      Karplus–Strong synth, scales, note mapping
+src/audio.js      instrument catalogue, synth voices, sample loader, scales
 ```
 
 ## Tips
@@ -65,6 +79,8 @@ src/audio.js      Karplus–Strong synth, scales, note mapping
 
 The video is processed entirely on your device. Nothing is uploaded.
 
-## License
+## Credits & license
 
-MIT
+Code: MIT.
+
+Instrument samples: **FluidR3_GM** soundfont by Frank Wen, licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), served as per-note MP3s by [gleitz/midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts).
