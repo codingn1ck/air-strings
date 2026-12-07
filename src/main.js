@@ -339,23 +339,18 @@ function updateDraft(now) {
   const pinchers = [...handState.values()].filter((s) => s.pinching && !s.consumed);
   let next = null;
 
+  // Strings are created ONLY with a two-hand pinch. A single-hand pinch does nothing,
+  // so a stray pinch with one hand can never draw a string by accident.
   if (pinchers.length >= 2) {
     next = { a: pinchers[0].pos, b: pinchers[1].pos, mode: 'two', owners: pinchers.slice(0, 2) };
-  } else if (pinchers.length === 1 && !(draft && draft.mode === 'two')) {
-    const p = pinchers[0];
-    if (dist(p.start, p.pos) > 25) next = { a: p.start, b: p.pos, mode: 'one', owners: [p] };
   }
 
   if (draft && !next) {
-    // released → commit
+    // either hand released → commit the string
     addString(draft.a, draft.b);
-    // a hand still pinching from a two-hand draft must release before drawing again
+    // the hand that is still pinching must open before it can help make another string
     for (const o of draft.owners) if (o.pinching) o.consumed = true;
     lastDraftMidi = null;
-  } else if (draft && next && draft.mode === 'two' && next.mode !== 'two') {
-    addString(draft.a, draft.b);
-    for (const o of draft.owners) if (o.pinching) o.consumed = true;
-    next = null;
   }
 
   draft = next;
